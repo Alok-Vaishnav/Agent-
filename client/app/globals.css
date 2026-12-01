@@ -1,0 +1,39 @@
+:root {
+  color-scheme: dark;
+  --app-bg: #080808;
+  --app-surface: #101010;
+  --app-card: #151515;
+  --app-border: rgba(255, 255, 255, 0.09);
+  --app-text: #F6F6F6;
+  --app-muted: #959595;
+  --app-accent: #D0D0D0;
+  --app-accent-muted: #969696;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { min-width: 320px; min-height: 100%; scroll-behavior: smooth; }
+
+body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--app-bg); color: var(--app-text); }
+
+button,
+input,
+select,
+textarea { font: inherit; }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible { outline: 2px solid #999999; outline-offset: 2px; }
+
+.routeLoading { display: flex; min-height: 100vh; align-items: center; justify-content: center; gap: 12px; color: #A4A4A4; background: var(--app-bg); font-size: 12px; }
+.routeSpinner { width: 20px; height: 20px; border: 2px solid rgba(153, 153, 153, .25); border-top-color: #999999; border-radius: 50%; animation: routeSpin 800ms linear infinite; }
+@keyframes routeSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; }.routeSpinner { animation: none; } }

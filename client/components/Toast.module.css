@@ -1,0 +1,6 @@
+.toastPosition { position: fixed; z-index: 100; top: 16px; right: 16px; width: min(390px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: flex-start; gap: 11px; border: 1px solid rgba(167, 167, 167, .24); border-radius: 11px; padding: 13px; color: #DCDCDC; background: rgba(21, 21, 21, .97); box-shadow: 0 16px 48px rgba(0, 0, 0,.42); }
+.toastIcon { display: grid; width: 23px; height: 23px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(167, 167, 167,.22); border-radius: 50%; color: #B4B4B4; background: rgba(85, 85, 85,.15); font-size: 12px; font-weight: 700; }
+.toast p { flex: 1; margin: 2px 0 0; color: #D0D0D0; font-size: 11px; line-height: 1.55; }
+.toast button { border: 0; border-radius: 4px; padding: 0 3px; color: #959595; background: transparent; font-size: 18px; line-height: 20px; cursor: pointer; }
+.toast button:hover { color: #DFDFDF; background: rgba(255, 255, 255,.06); }

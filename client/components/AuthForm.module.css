@@ -1,0 +1,68 @@
+.authPage { position: relative; display: flex; min-height: 100vh; flex-direction: column; overflow: hidden; padding: 0 42px 22px; color: #F5F5F5; background: var(--app-bg); isolation: isolate; }
+.ambient { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.ambient span { position: absolute; width: 600px; aspect-ratio: 1; border-radius: 50%; filter: blur(110px); opacity: .11; animation: authDrift 20s ease-in-out infinite alternate; }
+.ambient span:first-child { top: -280px; left: -190px; background: #666666; }
+.ambient span:last-child { right: -220px; bottom: -320px; background: #6C6C6C; animation-delay: -9s; }
+.authHeader { display: flex; width: min(1280px, 100%); min-height: 76px; align-items: center; justify-content: space-between; margin: 0 auto; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: #F2F2F2; font-size: 13px; font-weight: 650; letter-spacing: -.02em; text-decoration: none; }
+.brandMark { display: grid; width: 35px; height: 35px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(153, 153, 153, .3); border-radius: 11px; color: #BDBDBD; background: linear-gradient(145deg, rgba(113, 113, 113, .24), rgba(123, 123, 123, .12)); box-shadow: 0 0 22px rgba(113, 113, 113, .1); }
+.brandMark svg { width: 18px; height: 18px; }
+.homeLink { display: inline-flex; align-items: center; gap: 8px; color: #989898; font-size: 11px; text-decoration: none; transition: color 160ms ease; }
+.homeLink:hover,.authFooter a:hover { color: #D1D1D1; }
+.homeLink span { color: #A1A1A1; font-size: 15px; }
+.authLayout { display: grid; width: min(1070px, 100%); flex: 1; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(390px, .88fr); gap: clamp(40px, 7vw, 100px); margin: 0 auto; padding: 48px 0; }
+.story { position: relative; max-width: 490px; padding: 20px 0; }
+.storyEyebrow { display: inline-flex; align-items: center; gap: 9px; color: #ABABAB; font-size: 9px; font-weight: 650; letter-spacing: .18em; }
+.storyEyebrow span { width: 6px; height: 6px; border-radius: 50%; background: #999999; box-shadow: 0 0 10px rgba(153, 153, 153, .8); }
+.story h1 { margin: 23px 0 0; color: #F4F4F4; font-size: clamp(43px, 5.2vw, 64px); font-weight: 620; line-height: 1.03; letter-spacing: -.065em; }
+.story h1 span { color: #ABABAB; background: linear-gradient(100deg, #B6B6B6, #A2A2A2 88%); background-clip: text; -webkit-text-fill-color: transparent; }
+.story > p { max-width: 400px; margin: 18px 0 0; color: #999999; font-size: 13px; line-height: 1.8; }
+.codeCard { width: min(420px, 100%); overflow: hidden; border: 1px solid rgba(255, 255, 255,.09); border-radius: 12px; margin-top: 32px; background: linear-gradient(145deg, rgba(22, 22, 22,.96), rgba(13, 13, 13,.96)); box-shadow: 0 24px 70px rgba(0, 0, 0,.28); }
+.codeTop { display: flex; height: 38px; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255, 255, 255,.07); padding: 0 13px; color: #858585; font: 11px Consolas, monospace; }
+.codeTop div { display: flex; gap: 4px; }
+.codeTop i { width: 6px; height: 6px; border-radius: 50%; background: #5E5E5E; }
+.codeTop i:first-child { background: #878787; }.codeTop i:nth-child(2) { background: #A4A4A4; }.codeTop i:nth-child(3) { background: #7C7C7C; }
+.codeTop b { margin-left: auto; border: 1px solid rgba(153, 153, 153,.2); border-radius: 3px; padding: 3px 5px; color: #ADADAD; font: 10px Arial,sans-serif; }
+.codeCard pre { overflow-x: auto; margin: 0; padding: 14px 16px; color: #D0D0D0; font: 12px/1.9 Consolas,monospace; }
+.keyword { color: #AEAEAE; }.functionName { color: #AFAFAF; }.comment { color: #777777; }.string { color: #BDBDBD; }
+.codeStatus { border-top: 1px solid rgba(255, 255, 255,.07); padding: 11px 15px; color: #A6A6A6; font-size: 9px; }
+.codeStatus span { margin-right: 7px; color: #A2A2A2; }
+.storyFoot { margin-top: 28px; color: #646464; font: 10px Consolas,monospace; letter-spacing: .16em; }
+.formCard { border: 1px solid rgba(255, 255, 255,.1); border-radius: 16px; padding: 29px; background: linear-gradient(145deg, rgba(22, 22, 22,.93), rgba(14, 14, 14,.96)); box-shadow: 0 28px 90px rgba(0, 0, 0,.42), inset 0 1px rgba(255, 255, 255,.035); backdrop-filter: blur(20px); animation: formAppear 420ms ease-out both; }
+.formIntro { margin-bottom: 23px; text-align: center; }
+.formIcon { display: grid; width: 45px; height: 45px; place-items: center; border: 1px solid rgba(153, 153, 153,.2); border-radius: 14px; margin: 0 auto 17px; background: rgba(113, 113, 113,.07); }
+.formIcon .brandMark { width: 30px; height: 30px; border: 0; background: transparent; box-shadow: none; }
+.formIcon .brandMark svg { width: 17px; height: 17px; }
+.formKicker { margin: 0; color: #ADADAD; font-size: 8px; font-weight: 650; letter-spacing: .19em; }
+.formIntro h2 { margin: 8px 0 0; color: #F7F7F7; font-size: 26px; font-weight: 620; letter-spacing: -.045em; }
+.formIntro > p:last-child { max-width: 330px; margin: 8px auto 0; color: #929292; font-size: 11px; line-height: 1.65; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 7px; color: #C7C7C7; font-size: 10px; font-weight: 560; }
+.field input { width: 100%; min-height: 43px; border: 1px solid rgba(255, 255, 255,.1); border-radius: 8px; outline: none; padding: 0 12px; color: #F0F0F0; background: #0C0C0C; font: 13px Arial,sans-serif; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.field input::placeholder { color: #656565; }
+.field input:hover { border-color: rgba(255, 255, 255,.17); }
+.field input:focus { border-color: rgba(153, 153, 153,.66); box-shadow: 0 0 0 3px rgba(113, 113, 113,.12); }
+.passwordWrap { position: relative; display: block; }
+.passwordWrap input { padding-right: 60px; }
+.passwordWrap button { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); border: 0; border-radius: 5px; padding: 5px 7px; color: #A2A2A2; background: transparent; font-size: 9px; font-weight: 600; cursor: pointer; }
+.passwordWrap button:hover { color: #D1D1D1; }
+.submit { display: flex; min-height: 45px; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; margin-top: 5px; color: #101010; background: linear-gradient(105deg, #F4F4F4, #D0D0D0); box-shadow: 0 7px 24px rgba(255,255,255,.08); font-size: 11px; font-weight: 650; cursor: pointer; transition: transform 160ms ease, filter 160ms ease; }
+.submit:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
+.submit:disabled { opacity: .62; cursor: wait; }
+.submit > span:last-child { margin-left: 5px; font-size: 15px; }
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255,.35); border-top-color: #FFFFFF; border-radius: 50%; animation: spin 800ms linear infinite; }
+.switchAuth { display: flex; justify-content: center; gap: 6px; margin: 18px 0 0; color: #898989; font-size: 10px; }
+.switchAuth a { color: #B0B0B0; font-weight: 620; text-decoration: none; }
+.switchAuth a:hover { color: #D8D8D8; }
+.privacy { display: flex; align-items: center; justify-content: center; gap: 7px; border-top: 1px solid rgba(255, 255, 255,.075); margin-top: 20px; padding-top: 15px; color: #767676; font-size: 8px; text-align: center; }
+.privacy span { color: #979797; font-size: 13px; }
+.authFooter { width: min(1070px, 100%); margin: 0 auto; color: #676767; font-size: 8px; text-align: center; }
+.authFooter a { color: #919191; text-decoration: none; }
+
+@keyframes authDrift { to { transform: translate3d(5vw, 5vh, 0) scale(1.12); } }
+@keyframes formAppear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 850px) { .authPage { padding-right: 25px; padding-left: 25px; }.authLayout { grid-template-columns: minmax(0, .8fr) minmax(360px, 1fr); gap: 28px; }.story h1 { font-size: 47px; }.formCard { padding: 24px; } }
+@media (max-width: 680px) { .authPage { padding: 0 18px 18px; }.authHeader { min-height: 66px; }.authLayout { display: flex; justify-content: center; padding: 35px 0; }.story { display: none; }.formCard { width: min(440px, 100%); padding: 24px 20px; }.formIntro h2 { font-size: 24px; } }
+@media (max-width: 380px) { .homeLink { font-size: 9px; }.formCard { padding: 22px 16px; }.switchAuth { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .ambient span,.formCard,.spinner { animation: none; }.submit,.field input { transition: none; } }
