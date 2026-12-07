@@ -1,39 +1,50 @@
 import { config } from '../config/env.js';
 import { AgentServiceError } from './aiServiceError.js';
+import { log, logError } from '../utils/logger.js';
 
 const NVIDIA_CHAT_COMPLETIONS_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const NVIDIA_STATUS_URL = 'https://integrate.api.nvidia.com/v1/status/';
 
 export { AgentServiceError } from './aiServiceError.js';
 
-export function logNvidiaConfiguration() {
-  if (!config.nvidiaApiKey) {
-    console.error('[AI] NVIDIA API is not configured: NVIDIA_API_KEY is missing from backend/.env.');
-    return;
-  }
-  console.log(`[AI] NVIDIA is configured for model "${config.nvidiaModel}". Live connection will be verified on the first AI request.`);
-}
-
-function logNvidiaFailure(status, model = config.nvidiaModel) {
+function logNvidiaFailure(status, model = config.nvidiaModel, requestId) {
   if (status === 429 || status === 503) {
-    console.error(`[AI] NVIDIA API was reached, but the model is temporarily unavailable (HTTP ${status}).`);
+    log('WARN', requestId, 'NVIDIA', 'Provider is temporarily unavailable.', { status, model });
   } else if (status === 401 || status === 403) {
-    console.error(`[AI] NVIDIA API authentication failed (HTTP ${status}). Check NVIDIA_API_KEY.`);
+    log('ERROR', requestId, 'NVIDIA', 'Provider authentication failed.', { status });
   } else if (status === 404) {
-    console.error(`[AI] NVIDIA API did not find the configured model "${model}".`);
+    log('ERROR', requestId, 'NVIDIA', 'Configured model was not found.', { model, status });
   } else {
-    console.error(`[AI] NVIDIA API request failed${status ? ` (HTTP ${status})` : ''}.`);
+    log('ERROR', requestId, 'NVIDIA', 'Provider API request failed.', { status: status || 'network', model });
   }
 }
 
-export async function generateNvidiaResponse(contents, systemInstruction, requestedModel) {
+export async function generateNvidiaResponse(contents, systemInstruction, model, context = {}) {
   if (!config.nvidiaApiKey) {
-    console.error('[AI] NVIDIA API is not configured: NVIDIA_API_KEY is missing from backend/.env.');
-    throw new AgentServiceError('AI service is not configured. Set NVIDIA_API_KEY on the backend.', 503);
+    log('WARN', context.requestId, 'NVIDIA', 'Provider API key is not configured.');
+    throw new AgentServiceError('NVIDIA is not configured. Set NVIDIA_API_KEY in the backend environment.', 503);
   }
 
-  const model = requestedModel || config.nvidiaModel;
+  log('INFO', context.requestId, 'NVIDIA', 'Provider selected.');
+  log('INFO', context.requestId, 'NVIDIA', 'Model selected.', { model });
+  const startedAt = Date.now();
+  const abortController = new AbortController();
+  const timeout = setTimeout(() => abortController.abort(), 30_000);
   let response;
   try {
+    log('INFO', context.requestId, 'NVIDIA', 'API request started.');
+    log('INFO', context.requestId, 'NVIDIA', 'Waiting for model response.');
+    const payload = {
+      model,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: contents },
+      ],
+      temperature: 0.2,
+      max_tokens: 4096,
+      stream: false,
+    };
+    if (model === 'nvidia/nemotron-3.5-super-vl-120b-a12b') payload.response_format = { type: 'json_object' };
     response = await fetch(NVIDIA_CHAT_COMPLETIONS_URL, {
       method: 'POST',
       headers: {
@@ -41,29 +52,37 @@ export async function generateNvidiaResponse(contents, systemInstruction, reques
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemInstruction },
-          { role: 'user', content: contents },
-        ],
-        temperature: 0.2,
-        max_tokens: 4096,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(payload),
+      signal: abortController.signal,
     });
+    while (response.status === 202) {
+      const requestId = response.headers.get('NVCF-REQID');
+      if (!requestId) throw new AgentServiceError('NVIDIA returned a pending response without a request ID.', 502);
+      log('INFO', context.requestId, 'NVIDIA', 'Model response is pending; polling provider status.');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      response = await fetch(`${NVIDIA_STATUS_URL}${encodeURIComponent(requestId)}`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${config.nvidiaApiKey}`,
+          Accept: 'application/json',
+        },
+        signal: abortController.signal,
+      });
+    }
   } catch (error) {
     const isTimeout = error?.name === 'AbortError' || error?.name === 'TimeoutError';
-    logNvidiaFailure(undefined, model);
+    logError(context.requestId, 'NVIDIA', 'API request failed.', error, { durationMs: Date.now() - startedAt, category: isTimeout ? 'timeout' : 'network' });
     if (isTimeout) {
-      throw new AgentServiceError('The AI service took too long to respond. Please try again.', 504);
+      throw new AgentServiceError('NVIDIA AI took too long to respond. Please try again.', 504);
     }
-    throw new AgentServiceError('The AI service could not complete the request. Please try again.', 502);
+    throw new AgentServiceError('Could not connect to NVIDIA API. Check the connection and try again.', 502);
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (!response.ok) {
-    logNvidiaFailure(response.status, model);
+    logNvidiaFailure(response.status, model, context.requestId);
+    log('ERROR', context.requestId, 'NVIDIA', 'API request failed.', { status: response.status, durationMs: Date.now() - startedAt });
     if (response.status === 429 || response.status === 503) {
       throw new AgentServiceError('NVIDIA AI is temporarily unavailable due to high demand. Please try again shortly.', 503);
     }
@@ -84,10 +103,11 @@ export async function generateNvidiaResponse(contents, systemInstruction, reques
   }
   const text = payload?.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text.trim()) {
-    console.error('[AI] NVIDIA API responded, but returned an empty response.');
-    throw new AgentServiceError('The AI service returned an empty response.', 502);
+    log('ERROR', context.requestId, 'NVIDIA', 'Response processing failed: provider returned empty content.', { model });
+    throw new AgentServiceError('NVIDIA returned an empty response.', 502);
   }
-  console.log(`[AI] NVIDIA API connected; generated a response using model "${model}".`);
+  log('INFO', context.requestId, 'NVIDIA', 'Model response received.', { durationMs: Date.now() - startedAt, responseCharacters: text.length });
+  log('INFO', context.requestId, 'NVIDIA', 'Response processing completed.');
   return text;
 }
 

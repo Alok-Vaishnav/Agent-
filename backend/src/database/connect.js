@@ -2,30 +2,27 @@ import mongoose from 'mongoose';
 import { config } from '../config/env.js';
 import { DailyUsage } from '../models/DailyUsage.js';
 import { User } from '../models/User.js';
-
-function safeDatabaseErrorMessage(error) {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, '[MongoDB connection string redacted]');
-}
+import { Conversation } from '../models/Conversation.js';
+import { log, logError } from '../utils/logger.js';
 
 let connectionListenersRegistered = false;
 
 export async function connectDatabase() {
   if (!connectionListenersRegistered) {
     mongoose.connection.on('disconnected', () => {
-      console.error('[Database] MongoDB connection lost (disconnected).');
+      log('ERROR', undefined, 'DATABASE', 'MongoDB connection lost.', { state: mongoose.connection.readyState });
     });
     mongoose.connection.on('reconnected', () => {
-      console.log('[Database] MongoDB reconnected successfully.');
+      log('INFO', undefined, 'DATABASE', 'MongoDB reconnected successfully.', { state: mongoose.connection.readyState });
     });
     mongoose.connection.on('error', (error) => {
-      console.error(`[Database] MongoDB connection error (${error?.name || 'Error'}): ${safeDatabaseErrorMessage(error)}`);
+      logError(undefined, 'DATABASE', 'MongoDB connection error.', error, { state: mongoose.connection.readyState });
     });
     connectionListenersRegistered = true;
   }
 
   if (!config.mongoUri) {
-    console.error('[Database] MongoDB is not connected: MONGODB_URI is missing from backend/.env.');
+    log('ERROR', undefined, 'DATABASE', 'MongoDB is not configured; MONGODB_URI is missing.');
     throw new Error('MONGODB_URI is missing. Add your MongoDB connection string to backend/.env.');
   }
   if (!config.jwtSecret || config.jwtSecret.length < 32) {
@@ -34,10 +31,10 @@ export async function connectDatabase() {
 
   try {
     await mongoose.connect(config.mongoUri);
-    await Promise.all([User.init(), DailyUsage.init()]);
-    console.log('[Database] MongoDB connection established successfully.');
+    await Promise.all([User.init(), DailyUsage.init(), Conversation.init()]);
+    log('INFO', undefined, 'DATABASE', 'MongoDB connection established.', { state: mongoose.connection.readyState });
   } catch (error) {
-    console.error(`[Database] MongoDB connection failed (${error?.name || 'Error'}): ${safeDatabaseErrorMessage(error)}`);
+    logError(undefined, 'DATABASE', 'MongoDB connection failed.', error, { state: mongoose.connection.readyState });
     throw error;
   }
 }

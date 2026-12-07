@@ -1,24 +1,13 @@
-import { config } from '../config/env.js';
-
-function safeErrorMessage(err) {
-  let message = err instanceof Error ? err.message : 'Unknown error';
-
-  for (const secret of [config.nvidiaApiKey, config.geminiApiKey, config.mongoUri, config.jwtSecret]) {
-    if (secret) message = message.split(secret).join('[redacted]');
-  }
-
-  return message
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, '[MongoDB connection string redacted]')
-    .replace(/([?&]key=)[^&\s]+/gi, '$1[redacted]');
-}
+import { logError } from '../utils/logger.js';
 
 export function errorHandler(err, req, res, _next) {
   const statusCode = err.statusCode || err.status || 500;
-  const log = statusCode >= 500 ? console.error : console.warn;
-  log(`[Backend] ${req.method} ${req.path} failed with ${statusCode} (${err.name || 'Error'}): ${safeErrorMessage(err)}`);
+  const loggedError = err.type === 'entity.parse.failed' ? new Error('Invalid JSON payload.') : err;
+  logError(req.requestId, 'HTTP', 'Request failed.', loggedError, { method: req.method, path: req.path, status: statusCode, category: err.name || 'Error' });
 
   res.status(statusCode).json({
     status: 'error',
-    message: statusCode >= 500 && !err.expose ? 'Internal server error' : (err.message || 'Internal server error'),
+    message: statusCode >= 500 && !err.expose ? 'Internal server error' : (err.type === 'entity.parse.failed' ? 'Request body must contain valid JSON.' : (err.message || 'Internal server error')),
+    requestId: req.requestId,
   });
 }

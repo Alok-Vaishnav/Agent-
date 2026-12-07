@@ -11,8 +11,11 @@ Copy `backend/.env.example` to `backend/.env` if you do not already have a backe
 
 - `MONGODB_URI` to a running MongoDB connection string. The example uses a local MongoDB database; for MongoDB Atlas, use the connection string from your Atlas cluster and allow your development IP in Atlas Network Access.
 - `JWT_SECRET` to a long random secret. Keep it server-side.
-- `NVIDIA_API_KEY` to your NVIDIA API key. Keep it only in `backend/.env`.
+- `GEMINI_API_KEY` to your Google Gemini API key when using Gemini. Keep it only in `backend/.env`.
+- `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`.
+- `NVIDIA_API_KEY` to your NVIDIA API key when using NVIDIA NIM. Keep it only in `backend/.env`.
 - `NVIDIA_MODEL` is set to `meta/llama-3.3-70b-instruct` in the example.
+- `DEFAULT_AI_PROVIDER` is optional and defaults to `gemini`; choose `gemini` or `nvidia`. The selected provider must have its API key configured.
 - `CLIENT_ORIGIN` should match the client URL, normally `http://localhost:3000`.
 - `COOKIE_SAME_SITE` defaults to `lax` for local development and same-site deployments. For a frontend and API hosted on different sites, use `none` with HTTPS so the HttpOnly cookie can be sent cross-site; production mode enables the `Secure` cookie flag.
 

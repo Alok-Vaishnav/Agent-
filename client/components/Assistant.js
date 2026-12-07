@@ -10,6 +10,7 @@ import styles from "./Assistant.module.css";
 const maxRequestLength = 50_000;
 const providerModels = {
   gemini: [
+    { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
     { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
     { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
     { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
@@ -20,19 +21,53 @@ const providerModels = {
     { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash" },
   ],
 };
+const taskOptions = [
+  { id: 'auto', label: 'Auto-detect' },
+  { id: 'bug_detection', label: 'Bug Detection' },
+  { id: 'fix_bugs', label: 'Fix Bugs' },
+  { id: 'explain_code', label: 'Code Explanation' },
+  { id: 'review_code', label: 'Code Review' },
+  { id: 'optimize_code', label: 'Code Optimization' },
+  { id: 'error_analysis', label: 'Error Analysis' },
+  { id: 'programming_question', label: 'Programming Question' },
+];
+
+function frontendLog(event, metadata = {}, level = 'info') {
+  if (process.env.NODE_ENV === 'production') return;
+  const message = `[FRONTEND] ${event}`;
+  if (level === 'error') console.error(message, metadata);
+  else if (level === 'warn') console.warn(message, metadata);
+  else console.info(message, metadata);
+}
 
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function makeChat() {
-  return { id: makeId(), title: "New chat", messages: [], updatedAt: Date.now() };
+  return { id: makeId(), title: "New chat", messages: [], updatedAt: Date.now(), loaded: true };
 }
 
 function makeChatTitle(message) {
   const firstLine = message.trim().split("\n")[0];
   if (!firstLine) return "Code review";
   return firstLine.length > 38 ? `${firstLine.slice(0, 38)}…` : firstLine;
+}
+
+function hydrateConversationMessages(messages = []) {
+  let lastUserMessage;
+  return messages.map((message) => {
+    const hydrated = { ...message, id: makeId(), createdAt: new Date(message.createdAt).getTime() };
+    if (message.role === 'user') lastUserMessage = message;
+    else if (lastUserMessage) {
+      hydrated.originalCode = lastUserMessage.code;
+      hydrated.originalError = lastUserMessage.errorMessage;
+      hydrated.requestText = lastUserMessage.text;
+      hydrated.language = lastUserMessage.language;
+      hydrated.task = lastUserMessage.task;
+    }
+    return hydrated;
+  });
 }
 
 function buildConversationRequest(messages, currentRequest) {
@@ -88,7 +123,7 @@ function CodeBlock({ code, language }) {
       <div className={styles.codeBlockHeader}>
         <span>{language || "Code"} · Corrected code</span>
         <button onClick={copy} type="button">
-          {copied ? "Copied ✓" : "Copy"}
+          {copied ? "Copied ✓" : "Copy Corrected Code"}
         </button>
       </div>
       <pre><code>{code}</code></pre>
@@ -96,8 +131,9 @@ function CodeBlock({ code, language }) {
   );
 }
 
-function AssistantResponse({ result, language }) {
+function AssistantResponse({ result, language, originalCode, onApply, onRetry }) {
   const [copied, setCopied] = useState(false);
+  const [showDifferences, setShowDifferences] = useState(false);
   if (!result) return null;
   const taskLabel = result.detectedTask?.trim();
   const isConversation = /^(conversation|general question|general knowledge|casual conversation)$/i.test(taskLabel || "");
@@ -119,11 +155,27 @@ function AssistantResponse({ result, language }) {
     }
   }
 
+  async function copyExplanation() {
+    try {
+      await navigator.clipboard.writeText(result.explanation || result.summary || '');
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   return (
     <div className={styles.assistantResponse}>
       <div className={styles.responseToolbar}>{taskLabel && !isConversation ? <span>{taskLabel}</span> : <span>AI response</span>}<button type="button" onClick={copyResponse}>{copied ? "Copied ✓" : "Copy response"}</button></div>
       {result.summary && <p className={styles.responseSummary}>{result.summary}</p>}
-      {Array.isArray(result.identifiedProblems) && result.identifiedProblems.length > 0 && (
+      {Array.isArray(result.problems) && result.problems.length > 0 ? (
+        <Section title="Problems found">
+          <ul>{result.problems.map((problem, index) => <li key={`${problem.line}-${index}`}>
+            {problem.line ? `Line ${problem.line} · ` : ''}{problem.severity} · {problem.certainty} · {problem.description}
+          </li>)}</ul>
+        </Section>
+      ) : Array.isArray(result.identifiedProblems) && result.identifiedProblems.length > 0 && (
         <Section title="What I found">
           <ul>
             {result.identifiedProblems.map((problem, index) => <li key={`${problem}-${index}`}>{problem}</li>)}
@@ -132,7 +184,22 @@ function AssistantResponse({ result, language }) {
       )}
       {result.explanation && <Section title="Explanation"><p>{result.explanation}</p></Section>}
       {result.suggestedSolution && <Section title="Suggested solution"><p>{result.suggestedSolution}</p></Section>}
-      {result.correctedCode && <div className={styles.responseCode}><CodeBlock code={result.correctedCode} language={language} /></div>}
+      {originalCode && <details className={styles.messageDetails}><summary>View original code</summary><pre>{originalCode}</pre></details>}
+      {result.correctedCode && <div className={styles.responseCode}>
+        <CodeBlock code={result.correctedCode} language={language} />
+        <div className={styles.responseActions}>
+          <button type="button" onClick={() => setShowDifferences((value) => !value)}>{showDifferences ? 'Hide Differences' : 'View Differences'}</button>
+          <button type="button" onClick={() => onApply?.(result.correctedCode)}>Apply Changes</button>
+        </div>
+        {showDifferences && <div className={styles.differenceGrid}>
+          <div><strong>Original</strong><pre>{originalCode || '(No original code)'}</pre></div>
+          <div><strong>Corrected</strong><pre>{result.correctedCode}</pre></div>
+        </div>}
+      </div>}
+      <div className={styles.responseActions}><button type="button" onClick={copyExplanation}>{copied ? 'Copied ✓' : 'Copy Explanation'}</button></div>
+      <div className={styles.responseActions}><button type="button" onClick={onRetry}>Try Again</button></div>
+      {result.needsClarification && <Section title="More detail needed"><p>{result.explanation || result.summary}</p></Section>}
+      {result.verification && <Section title="Verification"><p>{result.verification.status === 'not_run' ? 'Not run' : result.verification.status} · {result.verification.message}</p></Section>}
       {Array.isArray(result.improvementSuggestions) && result.improvementSuggestions.length > 0 && (
         <Section title="Suggestions">
           <ul>
@@ -189,6 +256,7 @@ export function AuthFrame() {
   const [request, setRequest] = useState("");
   const [code, setCode] = useState("");
   const [language, setLanguage] = useState("JavaScript");
+  const [task, setTask] = useState("auto");
   const [errorMessage, setErrorMessage] = useState("");
   const [showCode, setShowCode] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -199,6 +267,7 @@ export function AuthFrame() {
   const [chatSearch, setChatSearch] = useState("");
   const [provider, setProvider] = useState("gemini");
   const [model, setModel] = useState(providerModels.gemini[0].id);
+  const [loadingConversationId, setLoadingConversationId] = useState(null);
   const requestRef = useRef(null);
   const endRef = useRef(null);
 
@@ -219,6 +288,31 @@ export function AuthFrame() {
   }, [router, setUsage, showToast]);
 
   useEffect(() => {
+    let cancelled = false;
+    apiRequest('/api/conversations').then((response) => {
+      if (cancelled || !response.data?.length) return;
+      const summaries = response.data.map((conversation) => ({
+        id: conversation.conversationId,
+        title: conversation.title,
+        messages: [],
+        updatedAt: new Date(conversation.updatedAt).getTime(),
+        loaded: false,
+      }));
+      setChats(summaries);
+      setActiveChatId(summaries[0].id);
+      return apiRequest(`/api/conversations/${encodeURIComponent(summaries[0].id)}`).then((details) => {
+        if (cancelled) return;
+        setChats((current) => current.map((chat) => chat.id === summaries[0].id
+          ? { ...chat, messages: hydrateConversationMessages(details.data.messages), loaded: true }
+          : chat));
+      });
+    }).catch((error) => {
+      frontendLog('Conversation history could not be loaded.', { status: error.status }, 'warn');
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [activeChatId, activeMessages.length, sending]);
 
@@ -228,6 +322,7 @@ export function AuthFrame() {
     setErrorMessage("");
     setShowCode(false);
     setShowError(false);
+    setTask('auto');
   }
 
   function newChat() {
@@ -240,16 +335,30 @@ export function AuthFrame() {
     setMobileNav(false);
     setMobileView("editor");
     setComposerMode("chat");
+    setTask("auto");
     setChatSearch("");
     requestRef.current?.focus();
   }
 
-  function openChat(chatId) {
+  async function openChat(chatId) {
     if (sending) return;
     setActiveChatId(chatId);
     clearComposer();
     setMobileNav(false);
     setMobileView("chat");
+    const chat = chats.find((item) => item.id === chatId);
+    if (chat?.loaded !== false) return;
+    setLoadingConversationId(chatId);
+    try {
+      const response = await apiRequest(`/api/conversations/${encodeURIComponent(chatId)}`);
+      setChats((current) => current.map((item) => item.id === chatId
+        ? { ...item, messages: hydrateConversationMessages(response.data.messages), loaded: true }
+        : item));
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      setLoadingConversationId(null);
+    }
   }
 
   function populateRequest(value, mode = "chat") {
@@ -257,6 +366,8 @@ export function AuthFrame() {
     setComposerMode(mode);
     setShowCode(mode === "code");
     setShowError(mode === "error");
+    if (mode === 'code') setTask('fix_bugs');
+    if (mode === 'error') setTask('error_analysis');
     setMobileView("editor");
     setMobileNav(false);
   }
@@ -290,6 +401,7 @@ export function AuthFrame() {
       code: submittedCode,
       language,
       errorMessage: submittedError,
+      task,
     };
 
     setChats((current) => current.map((chat) => chat.id === chatId
@@ -303,17 +415,24 @@ export function AuthFrame() {
     clearComposer();
     setMobileView("chat");
     setSending(true);
+    frontendLog('AI request submitted.', { provider, model, task, language, codeCharacters: submittedCode.length });
+    frontendLog(`Selected provider: ${provider}.`);
+    frontendLog(`Selected task: ${task}.`);
 
     try {
+      frontendLog('API request started.');
       const response = await apiRequest("/api/agent/ask", {
         method: "POST",
-        body: JSON.stringify({ request: fullRequest, code: submittedCode, language, errorMessage: submittedError, provider, model }),
+        body: JSON.stringify({ request: fullRequest, userText, code: submittedCode, language, errorMessage: submittedError, provider, model, task, conversationId: chatId }),
       });
+      frontendLog('API response received.', { status: response.status, requestId: response.requestId });
       setChats((current) => current.map((chat) => chat.id === chatId
-        ? { ...chat, messages: [...chat.messages, { id: makeId(), role: "assistant", createdAt: Date.now(), provider, model, language, response: response.data }], updatedAt: Date.now() }
+        ? { ...chat, messages: [...chat.messages, { id: makeId(), role: "assistant", createdAt: Date.now(), provider, model, language, originalCode: submittedCode, originalError: submittedError, requestText: userText, task, response: response.data }], updatedAt: Date.now(), loaded: true }
         : chat));
       setUsage(response.usage);
+      frontendLog('AI result rendered.', { conversationId: response.conversationId });
     } catch (requestError) {
+      frontendLog('API request failed.', { status: requestError.status, requestId: requestError.body?.requestId }, 'error');
       showToast(requestError.message);
       try {
         const latestUsage = await apiRequest("/api/usage");
@@ -324,6 +443,26 @@ export function AuthFrame() {
     } finally {
       setSending(false);
     }
+  }
+
+  function applyCorrection(correctedCode) {
+    setCode(correctedCode);
+    setShowCode(true);
+    setComposerMode('code');
+    setMobileView('editor');
+    showToast('Corrected code is in the editor. The original remains in the conversation.');
+  }
+
+  function retryFix(message) {
+    setCode(message.originalCode || '');
+    setLanguage(message.language || 'JavaScript');
+    setRequest(message.requestText || '');
+    setErrorMessage(message.originalError || '');
+    setShowCode(Boolean(message.originalCode));
+    setComposerMode(message.originalCode ? 'code' : message.originalError ? 'error' : 'chat');
+    setShowError(Boolean(message.originalError));
+    setTask(message.task || 'auto');
+    setMobileView('editor');
   }
 
   function handleComposerKeyDown(event) {
@@ -418,10 +557,11 @@ export function AuthFrame() {
                 </div>
               ) : (
                 <div className={styles.messageList}>
+                  {loadingConversationId === activeChatId && <div className={styles.thinking}><span className={styles.thinkingMark}><BrandMark /></span><span><strong>Loading conversation…</strong></span></div>}
                   {activeMessages.map((message) => message.role === "user"
                     ? <UserMessage key={message.id} message={message} />
-                    : <article key={message.id} className={styles.assistantMessage}><div className={styles.assistantAvatar}><BrandMark /></div><div className={styles.assistantMessageBody}><div className={styles.assistantLabel}>AI Code Fix Agent <span>{message.provider === "nvidia" ? "NVIDIA NIM" : "Google Gemini"} · {providerModels[message.provider || "gemini"].find((option) => option.id === message.model)?.label || "AI"}</span>{message.createdAt && <time dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div><AssistantResponse result={message.response} language={message.language} /></div></article>)}
-                  {sending && <div className={styles.thinking}><span className={styles.thinkingMark}><BrandMark /></span><span><strong>Working through your request</strong><i className={styles.thinkingDots}><b /><b /><b /></i></span></div>}
+                    : <article key={message.id} className={styles.assistantMessage}><div className={styles.assistantAvatar}><BrandMark /></div><div className={styles.assistantMessageBody}><div className={styles.assistantLabel}>AI Code Fix Agent <span>{message.provider === "nvidia" ? "NVIDIA NIM" : "Google Gemini"} · {providerModels[message.provider || "gemini"].find((option) => option.id === message.model)?.label || "AI"}</span>{message.createdAt && <time dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</div><AssistantResponse result={message.response} language={message.language} originalCode={message.originalCode} onApply={applyCorrection} onRetry={() => retryFix(message)} /></div></article>)}
+                  {sending && <div className={styles.thinking}><span className={styles.thinkingMark}><BrandMark /></span><span><strong>Sending request and waiting for the selected AI model…</strong><i className={styles.thinkingDots}><b /><b /><b /></i></span></div>}
                 </div>
               )}
               <div ref={endRef} />
@@ -433,17 +573,22 @@ export function AuthFrame() {
             <div className={styles.contextHeading}><div><span className={styles.panelEyebrow}>NEW REQUEST</span><h2>Ask AI</h2></div><span className={styles.autoDetect}>REQUEST · {composerMode.toUpperCase()}</span></div>
             <form className={styles.requestForm} onSubmit={ask}>
               <div className={styles.composerModes} role="tablist" aria-label="Request type">
-                <button type="button" role="tab" aria-selected={composerMode === "chat"} className={composerMode === "chat" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("chat"); setShowCode(false); setShowError(false); }}>Chat</button>
-                <button type="button" role="tab" aria-selected={composerMode === "code"} className={composerMode === "code" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("code"); setShowCode(true); setShowError(false); }}>Code</button>
-                <button type="button" role="tab" aria-selected={composerMode === "error"} className={composerMode === "error" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("error"); setShowError(true); setShowCode(false); }}>Error</button>
+                <button type="button" role="tab" aria-selected={composerMode === "chat"} className={composerMode === "chat" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("chat"); setShowCode(false); setShowError(false); setTask('auto'); }}>Chat</button>
+                <button type="button" role="tab" aria-selected={composerMode === "code"} className={composerMode === "code" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("code"); setShowCode(true); setShowError(false); setTask('fix_bugs'); }}>Code</button>
+                <button type="button" role="tab" aria-selected={composerMode === "error"} className={composerMode === "error" ? styles.composerModeActive : ""} onClick={() => { setComposerMode("error"); setShowError(true); setShowCode(false); setTask('error_analysis'); }}>Error</button>
               </div>
               <label className={styles.requestLabel} htmlFor="agent-request">What are you working on?</label>
               <textarea id="agent-request" ref={requestRef} className={styles.requestInput} value={request} onChange={(event) => setRequest(event.target.value)} onKeyDown={handleComposerKeyDown} placeholder={composerMode === "code" ? "What should I look for in your code?" : composerMode === "error" ? "What would you like to know about this error?" : "Ask a question or describe a task…"} rows={4} maxLength={maxRequestLength} disabled={sending} />
               <div className={styles.charCount}>{request.length.toLocaleString()} / {maxRequestLength.toLocaleString()}</div>
+              <label className={styles.taskSelector} htmlFor="agent-task">Task
+                <select id="agent-task" value={task} onChange={(event) => setTask(event.target.value)} disabled={sending}>
+                  {taskOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </label>
               <div className={styles.contextActions}>
                 <span>ADD CONTEXT</span>
-                <button className={showCode ? styles.contextChipActive : ""} onClick={() => setShowCode((value) => !value)} type="button" disabled={sending} aria-pressed={showCode}><span>＋</span> Code</button>
-                <button className={showError ? styles.contextChipActive : ""} onClick={() => setShowError((value) => !value)} type="button" disabled={sending} aria-pressed={showError}><span>＋</span> Error</button>
+                <button className={showCode ? styles.contextChipActive : ""} onClick={() => { const next = !showCode; setShowCode(next); if (next) { setTask('fix_bugs'); setComposerMode('code'); } else if (!showError) setComposerMode('chat'); }} type="button" disabled={sending} aria-pressed={showCode}><span>＋</span> Code</button>
+                <button className={showError ? styles.contextChipActive : ""} onClick={() => { const next = !showError; setShowError(next); if (next) { setTask('error_analysis'); setComposerMode('error'); } else if (!showCode) setComposerMode('chat'); }} type="button" disabled={sending} aria-pressed={showError}><span>＋</span> Error</button>
               </div>
 
               {showCode && <div className={styles.editorCard}>
@@ -454,7 +599,7 @@ export function AuthFrame() {
 
               {showError && <div className={styles.errorCard}><div className={styles.errorToolbar}><label htmlFor="error-message">ERROR MESSAGE / STACK TRACE</label><button type="button" onClick={() => setErrorMessage("")} disabled={sending}>Clear</button></div><textarea id="error-message" value={errorMessage} onChange={(event) => setErrorMessage(event.target.value)} placeholder="Paste the error message or stack trace…" rows={4} maxLength={maxRequestLength} disabled={sending} /><div className={styles.errorCharCount}>{errorMessage.length.toLocaleString()} / {maxRequestLength.toLocaleString()}</div></div>}
 
-              <div className={styles.submitRow}><span>Up to 50,000 characters per field</span><button className={styles.sendButton} type="submit" disabled={sending} aria-busy={sending}>{sending ? <><span className={styles.sendSpinner} />Thinking…</> : <>Ask AI <span aria-hidden="true">↑</span></>}</button></div>
+              <div className={styles.submitRow}><span>Up to 50,000 characters per field</span><button className={styles.sendButton} type="submit" disabled={sending} aria-busy={sending}>{sending ? <><span className={styles.sendSpinner} />Sending…</> : <>{showCode && task === 'fix_bugs' ? 'Fix My Code' : 'Ask AI'} <span aria-hidden="true">↑</span></>}</button></div>
             </form>
             <div className={styles.providerFootnote}><span>↗</span> Requests use the selected provider and model above.</div>
           </aside>

@@ -110,6 +110,15 @@
 .responseSection p,.responseSection ul { margin: 0; padding-left: 15px; color: #A3A3A3; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
 .responseSection p { padding-left: 0; }
 .responseCode { margin-top: 12px; }
+.responseActions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.responseActions button { border: 1px solid rgba(255,255,255,.1); border-radius: 5px; padding: 5px 8px; color: #B8B8B8; background: rgba(255,255,255,.035); font-size: 10px; cursor: pointer; }
+.responseActions button:hover { border-color: rgba(190,190,190,.3); color: #EEE; }
+.differenceGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.differenceGrid > div { min-width: 0; border: 1px solid rgba(255,255,255,.08); border-radius: 6px; padding: 8px; }
+.differenceGrid strong { color: #AAA; font-size: 10px; }
+.differenceGrid pre { max-height: 280px; overflow: auto; margin: 7px 0 0; color: #C7C7C7; font: 10px/1.6 Consolas,monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.taskSelector { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #A0A0A0; font-size: 11px; }
+.taskSelector select { min-height: 31px; border: 1px solid rgba(255,255,255,.1); border-radius: 5px; padding: 0 22px 0 8px; color: #D0D0D0; background: #151515; font-size: 11px; }
 .codeBlock { overflow: hidden; border: 1px solid rgba(255, 255, 255,.08); border-radius: 8px; background: #0C0C0C; }
 .codeBlockHeader { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255,.07); padding: 7px 9px; color: #939393; font: 10px Consolas,monospace; }
 .codeBlockHeader button { border: 1px solid rgba(153, 153, 153,.2); border-radius: 5px; padding: 4px 7px; color: #C2C2C2; background: rgba(108, 108, 108,.11); font: 10px Arial,sans-serif; cursor: pointer; }
@@ -221,6 +230,7 @@
   .conversationFooter button span { display: none; }
   .messageList { gap: 17px; padding: 17px 10px; }
   .assistantResponse { padding: 9px; }
+  .differenceGrid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
